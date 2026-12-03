@@ -24,6 +24,8 @@ npx skills add guoyunfeifeifei/browser-3d-game-skill --skill browser-3d-game
 
 该 CLI 支持 OpenCode、Claude Code、Codex、Cursor、Gemini CLI、Windsurf、Cline、Roo Code、Continue、GitHub Copilot、Kiro、Junie、Trae、Warp、Goose、OpenHands、Kilo Code、Augment、Qwen Code、Zed 等 80+ 个 harness，具体以 [supported agents](https://github.com/vercel-labs/skills/blob/main/docs/agents.md) 为准。
 
+> 已验证：本仓库可用 `npx skills add ... -a universal` 和 `-a claude-code` 分别安装到 `.agents/skills/` 与 `.claude/skills/`。
+
 ## 手动安装
 
 把整个仓库复制/克隆为技能目录，目录名建议用 `browser-3d-game`：
