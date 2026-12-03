@@ -1,6 +1,7 @@
 ---
 name: browser-3d-game
 description: 制作高性能浏览器 3D 游戏（browser/web 3D game）：three.js/R3F、WebGPU、Rapier、程序化 toon 美术；覆盖 20MB 下载预算、合并网格、KTX2/meshopt、虚拟阴影、轨迹预测、WebTransport 联机与真实设备基准。用于网页 3D 游戏、街机/滑板/体育游戏、性能优化、技术方案评审，或拆解 Shopify BFCM skate 案例。
+license: MIT
 ---
 
 # 浏览器 3D 游戏制作
