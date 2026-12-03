@@ -46,7 +46,8 @@ git clone https://github.com/<your-username>/browser-3d-game-skill.git "$env:USE
 ├── SKILL.md
 ├── references/
 │   └── bfcm-skate-2026-case-study.md
-└── README.md
+├── README.md
+└── LICENSE
 ```
 
 - `SKILL.md`：主技能文件，包含生产流程、代码模式、预算表、检查清单和交付物模板。
@@ -66,16 +67,6 @@ git clone https://github.com/<your-username>/browser-3d-game-skill.git "$env:USE
 - 任务/挑战/隐藏关卡/国家旗帜等低成本内容层
 - 验收清单与 12 条反模式
 
-## 安全说明
-
-本仓库只包含技能文档和公开案例的整理内容：
-
-- 不包含任何 API key、访问令牌、密码、私钥或账号凭据。
-- 不包含任何 `.env`、本地配置或浏览器数据。
-- 所有外部链接均指向公开来源。
-
-如果你要提交改动，请确保不要把自己的密钥或个人信息带进仓库。
-
 ## 来源
 
 - 作者线程：https://x.com/pushmatrix/status/2128134410180448618
@@ -85,4 +76,4 @@ git clone https://github.com/<your-username>/browser-3d-game-skill.git "$env:USE
 
 ## License
 
-未指定。你可以根据自己的需要添加许可证。
+本项目采用 [MIT License](LICENSE)。
