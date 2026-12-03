@@ -1,89 +1,89 @@
 # Browser 3D Game Skill
 
-一个可移植的 **Agent Skill**：用 **three.js / R3F + WebGPU + Rapier + 程序化 toon 美术** 制作高性能浏览器 3D 游戏。
+**English** | [简体中文](README.zh-CN.md)
 
-核心文件是根目录的 `SKILL.md`，遵循开放的 [Agent Skills](https://agentskills.io) 标准。它不是 OpenCode 专用插件，同一份技能可以直接用于 Claude Code、Codex、Gemini CLI、Cursor、Windsurf、Cline、Roo Code、Continue、GitHub Copilot、Kiro、Junie、Trae、Warp、Goose、OpenHands、Kilo Code、Augment、Qwen Code、Zed 等主流 harness。
+A portable **Agent Skill** for building high-performance browser 3D games with **three.js / R3F + WebGPU + Rapier + procedural toon art**.
 
-内容提炼自 Shopify 2026 BFCM 滑板游戏作者 Daniel Beauchamp（[@pushmatrix](https://x.com/pushmatrix)）的 17 条技术线程与 15 条作者回复，并整理成可执行的生产流程、技术模式、预算表和验收清单。
+The canonical skill is `SKILL.md` at the repository root. It follows the open [Agent Skills](https://agentskills.io) standard and is not tied to OpenCode: the same skill works in Claude Code, Codex, Gemini CLI, Cursor, Windsurf, Cline, Roo Code, Continue, GitHub Copilot, Kiro, Junie, Trae, Warp, Goose, OpenHands, Kilo Code, Augment, Qwen Code, Zed, and any other harness that implements the standard.
 
-> 这是一个独立的社区整理项目，与 Shopify 官方无关。案例中的帧率、包体、耗时均为作者公开自述的数据，不是通用保证。
+The content is distilled from Shopify's 2026 BFCM skate game: 17 technical tweets and 15 author replies by Daniel Beauchamp ([@pushmatrix](https://x.com/pushmatrix)), organized into an executable production process, technical patterns, budget tables, and acceptance checklists.
 
-## 安装
+> This is an independent community project, not affiliated with Shopify. The frame rates, build sizes, and timings are the author's publicly reported case data, not universal guarantees.
 
-### 方式一：skills CLI（推荐，自动适配）
+## Install
 
-需要 Node.js 22.20+。在项目目录运行：
+### Option 1: skills CLI (recommended, auto-detects harnesses)
+
+Requires Node.js 22.20+. Run this in your project:
 
 ```bash
-# 自动检测已安装的 harness，按提示选择
+# Auto-detect installed harnesses and choose where to install
 npx skills add guoyunfeifeifei/browser-3d-game-skill
 
-# 只装到 Claude Code
+# Install only to Claude Code
 npx skills add guoyunfeifeifei/browser-3d-game-skill -a claude-code
 
-# 装到所有项目（global）
+# Install globally
 npx skills add guoyunfeifeifei/browser-3d-game-skill -g
 ```
 
-该 CLI 支持 80+ 个 harness，会自动选择正确的 skills 目录。
+The CLI supports 80+ harnesses and selects the correct skills directory for each.
 
-### 方式二：手动安装
+### Option 2: manual install
 
-把仓库克隆为技能目录，目录名建议用 `browser-3d-game`。
+Clone the repository as a skill folder. The folder name should be `browser-3d-game`.
 
 ```bash
-# 项目级通用位置（很多 harness 都会读）
+# Universal project-level location (read by many harnesses)
 git clone https://github.com/guoyunfeifeifei/browser-3d-game-skill.git .agents/skills/browser-3d-game
 
-# OpenCode 全局
+# OpenCode global
 git clone https://github.com/guoyunfeifeifei/browser-3d-game-skill.git ~/.config/opencode/skills/browser-3d-game
 
-# Claude Code 全局
+# Claude Code global
 git clone https://github.com/guoyunfeifeifei/browser-3d-game-skill.git ~/.claude/skills/browser-3d-game
 ```
 
-Windows（PowerShell）示例：
+Windows (PowerShell):
 
 ```powershell
 git clone https://github.com/guoyunfeifeifei/browser-3d-game-skill.git "$env:USERPROFILE\.config\opencode\skills\browser-3d-game"
 ```
 
-完整的 harness 路径表、降级方案和验证方法见 [PORTABILITY.md](PORTABILITY.md)。
+See [PORTABILITY.md](PORTABILITY.md) for the full harness path table, fallbacks, and verification steps.
 
-## 使用
+## Use
 
-在 harness 中直接描述任务即可触发，例如：
+Describe the task in your harness. Examples:
 
-- “用 browser-3d-game 做一个网页 3D 滑板游戏”
-- “网页 3D 游戏怎么把 draw call 压下来？”
-- “帮我评审这个 WebGPU 游戏的技术方案”
-- “拆解 Shopify BFCM skate 案例”
+- "Use browser-3d-game to plan a browser skate game under 20MB."
+- "How do I reduce draw calls in a WebGPU game?"
+- "Review this browser 3D game architecture."
+- "Break down the Shopify BFCM skate case study."
 
-如果 harness 支持显式调用，也可以用 `/browser-3d-game` 或 `$browser-3d-game`。
+If your harness supports explicit invocation, use `/browser-3d-game` or `$browser-3d-game`.
 
-技能会按以下主线工作：**约束 → 范围 → 技术栈 → 手感原型 → 美术/材质 → 关卡 → 内容/联机 → 性能基准 → 资产预算 → 发布 → 验收**。
+The skill follows this pipeline: **constraints → scope → stack → feel prototype → art/materials → level → content/multiplayer → performance → asset budget → launch → acceptance**.
 
-## Harness 支持
+## Harness support
 
-主流 harness 的安装路径：
-
-| Harness | 项目级目录 | 全局目录 |
+| Harness | Project directory | Global directory |
 |---|---|---|
-| 通用 / Amp / Replit | `.agents/skills/` | `~/.config/agents/skills/`（也常用 `~/.agents/skills/`） |
-| OpenCode | `.opencode/skills/` 或 `.agents/skills/` | `~/.config/opencode/skills/` |
+| Universal / Amp / Replit | `.agents/skills/` | `~/.config/agents/skills/` (also often `~/.agents/skills/`) |
+| OpenCode | `.opencode/skills/` or `.agents/skills/` | `~/.config/opencode/skills/` |
 | Claude Code | `.claude/skills/` | `~/.claude/skills/` |
-| Codex CLI | `.agents/skills/` 或 `.codex/skills/` | `~/.agents/skills/` |
-| Gemini CLI | `.agents/skills/` 或 `.gemini/skills/` | `~/.gemini/skills/` |
-| Cursor | `.agents/skills/` 或 `.cursor/skills/` | `~/.cursor/skills/` |
+| Codex CLI | `.agents/skills/` or `.codex/skills/` | `~/.agents/skills/` |
+| Gemini CLI | `.agents/skills/` or `.gemini/skills/` | `~/.gemini/skills/` |
+| Cursor | `.agents/skills/` or `.cursor/skills/` | `~/.cursor/skills/` |
 | Windsurf | `.windsurf/skills/` | `~/.codeium/windsurf/skills/` |
 | Cline | `.cline/skills/` | `~/.cline/skills/` |
 | Roo Code | `.roo/skills/` | `~/.roo/skills/` |
 | Continue | `.continue/skills/` | `~/.continue/skills/` |
-| GitHub Copilot | `.agents/skills/` 或 `.github/skills/` | `~/.copilot/skills/` |
+| GitHub Copilot | `.agents/skills/` or `.github/skills/` | `~/.copilot/skills/` |
 | Kiro | `.kiro/skills/` | `~/.kiro/skills/` |
 | Junie | `.junie/skills/` | `~/.junie/skills/` |
 | Trae | `.trae/skills/` | `~/.trae/skills/` |
-| Warp | `.agents/skills/` 或 `.warp/skills/` | `~/.agents/skills/` |
+| Warp | `.agents/skills/` or `.warp/skills/` | `~/.agents/skills/` |
 | Goose | `.goose/skills/` | `~/.config/goose/skills/` |
 | OpenHands | `.openhands/skills/` | `~/.openhands/skills/` |
 | Kilo Code | `.agents/skills/` | `~/.kilo/skills/` |
@@ -91,61 +91,65 @@ git clone https://github.com/guoyunfeifeifei/browser-3d-game-skill.git "$env:USE
 | Qwen Code | `.qwen/skills/` | `~/.qwen/skills/` |
 | Zed | `.agents/skills/` | `~/.agents/skills/` |
 
-更多 harness（Antigravity、Factory/Droid、Devin、CodeBuddy、Qoder、Tabnine CLI、Rovo Dev 等）见 [PORTABILITY.md](PORTABILITY.md)。
+More harnesses (Antigravity, Factory/Droid, Devin, CodeBuddy, Qoder, Tabnine CLI, Rovo Dev, etc.) are listed in [PORTABILITY.md](PORTABILITY.md).
 
-### 不支持 skills 的 harness
+### Harnesses without native skills
 
-- **Aider**：用 `aider --read SKILL.md`，或参考 `CONVENTIONS.md`。
-- **Amazon Q**：把 `AGENTS.md` 复制为 `.amazonq/rules/browser-3d-game.md`。
-- **只读 `AGENTS.md` / `GEMINI.md` 的旧版 harness**：使用仓库根目录的 `AGENTS.md` / `GEMINI.md`，并保留 `.agents/skills/browser-3d-game/` 完整技能目录。
+- **Aider:** use `aider --read SKILL.md`, or see `CONVENTIONS.md`.
+- **Amazon Q:** copy `AGENTS.md` to `.amazonq/rules/browser-3d-game.md`.
+- **Older harnesses that only read `AGENTS.md` / `GEMINI.md`:** use the root `AGENTS.md` / `GEMINI.md` and keep the full skill at `.agents/skills/browser-3d-game/`.
 
-## 仓库结构
+## Repository layout
 
 ```text
 .
-├── SKILL.md                  # 规范技能文件（Agent Skills 标准）
+├── SKILL.md                  # English canonical skill
+├── SKILL.zh-CN.md            # Chinese skill
 ├── references/
-│   └── bfcm-skate-2026-case-study.md
-├── PORTABILITY.md            # 各 harness 路径、降级与验证
-├── AGENTS.md                 # AGENTS.md-only harness 降级
-├── GEMINI.md                 # 旧版 Gemini CLI 降级
-├── CONVENTIONS.md            # Aider 只读上下文
-├── README.md
+│   ├── bfcm-skate-2026-case-study.md
+│   └── bfcm-skate-2026-case-study.zh-CN.md
+├── PORTABILITY.md            # English harness guide
+├── PORTABILITY.zh-CN.md      # Chinese harness guide
+├── AGENTS.md                 # AGENTS.md-only harness fallback
+├── GEMINI.md                 # legacy Gemini CLI fallback
+├── CONVENTIONS.md            # Aider read-only context
+├── README.md                 # English
+├── README.zh-CN.md           # Chinese
 └── LICENSE
 ```
 
-- `SKILL.md`：主技能文件，包含生产流程、代码模式、预算表、检查清单和交付物模板。
-- `references/bfcm-skate-2026-case-study.md`：原线程逐条拆解、15 条作者回复、18.4MB 资产分布表、可迁移原则与“不要照抄”的部分。
-- `PORTABILITY.md`：OpenCode / Claude Code / Codex / Gemini CLI / Cursor / Windsurf / Cline / Roo / Continue / Copilot / Kiro / Junie / Trae / Warp / Goose / OpenHands / Kilo / Augment / Qwen / Zed 等安装路径。
+- `SKILL.md` / `SKILL.zh-CN.md`: the English/Chinese playbook with production process, code patterns, budget tables, checklists, and deliverable templates.
+- `references/bfcm-skate-2026-case-study.md` / `.zh-CN.md`: the English/Chinese source breakdown, 15 author replies, the 18.4MB asset table, transferable principles, and the "what not to copy" section.
+- `PORTABILITY.md` / `PORTABILITY.zh-CN.md`: English/Chinese install paths for OpenCode, Claude Code, Codex, Gemini CLI, Cursor, Windsurf, Cline, Roo, Continue, Copilot, Kiro, Junie, Trae, Warp, Goose, OpenHands, Kilo, Augment, Qwen, Zed, and more.
 
-## 核心内容
+## What's inside
 
-- 20MB 以内的浏览器 3D 游戏预算与资产分配
-- three.js / R3F v10 alpha / WebGPU / Rapier 技术栈选型与降级
-- 轨迹预测、落地辅助、自动技巧、IK、顶点风/绳索摆动
-- uber shader、程序化材质、triplanar、Blender 自定义插件
-- 静态关卡合并 mesh、运行时 skinned mesh 合并、无 LOD 的适用条件
-- WebGPU compute 版 Virtual Shadow Mapping（VSM）
-- KTX2、meshopt、HDR、SMAA、场景内 billboard
-- WebTransport + relay 的轻量联机
-- 真机 benchmark 矩阵、CI 预算、agent 循环优化
-- 任务/挑战/隐藏关卡/国家旗帜等低成本内容层
-- 验收清单与 12 条反模式
+- A sub-20MB browser 3D game budget and asset allocation
+- three.js / R3F v10 alpha / WebGPU / Rapier selection and fallbacks
+- Trajectory prediction, landing assist, auto-tricks, IK, vertex wind/rope sway
+- Uber shader, procedural materials, triplanar mapping, a custom Blender plugin
+- Static level merging, runtime skinned-mesh merging, and when no-LOD works
+- WebGPU compute Virtual Shadow Mapping (VSM)
+- KTX2, meshopt, HDR, SMAA, in-world billboards
+- WebTransport + relay for lightweight multiplayer
+- Real-device benchmark matrix, CI budgets, agent-loop optimization
+- Quests/challenges/hidden level/country flags as low-cost content layers
+- Acceptance checklists and 12 anti-patterns
 
-## 兼容性设计
+## Compatibility design
 
-- `SKILL.md` 只使用 `name`、`description`、`license` 三个 frontmatter 字段，不依赖某个 harness 的扩展字段。
-- 核心指令不包含 OpenCode / Claude / Codex 等专有命令；安装路径和调用方式放在 README 与 PORTABILITY 中。
-- 支持文件使用相对路径 `references/bfcm-skate-2026-case-study.md`，整个技能目录复制后引用不会断。
-- 不支持 skills 的 harness 使用 `AGENTS.md` / `GEMINI.md` / `CONVENTIONS.md` 降级。
+- `SKILL.md` uses only `name`, `description`, and `license` in frontmatter; no harness-specific fields.
+- The core instructions contain no OpenCode/Claude/Codex-specific commands; install paths and invocation live in README/PORTABILITY.
+- Supporting files use the relative path `references/bfcm-skate-2026-case-study.md`; copying the whole skill folder keeps the link intact.
+- Harnesses without skills use `AGENTS.md` / `GEMINI.md` / `CONVENTIONS.md` as fallbacks.
 
-## 来源
+## Sources
 
-- 作者线程：https://x.com/pushmatrix/status/2128134410180448618
-- 资产分布回复：https://x.com/pushmatrix/status/2128258280438833576
-- 游戏：https://bfcm.shop/skate
-- 作者主页：https://x.com/pushmatrix
+- Author thread: https://x.com/pushmatrix/status/2128134410180448618
+- Asset distribution reply: https://x.com/pushmatrix/status/2128258280438833576
+- Game: https://bfcm.shop/skate
+- Author: https://x.com/pushmatrix
 
 ## License
 
-本项目采用 [MIT License](LICENSE)。
+MIT. See [LICENSE](LICENSE).

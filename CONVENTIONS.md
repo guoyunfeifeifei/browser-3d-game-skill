@@ -35,5 +35,5 @@ aider --read SKILL.md --read references/bfcm-skate-2026-case-study.md
 - Multiplayer can be presence-only over WebTransport datagrams.
 - Ship a secret level/reward for completion.
 
-Full skill: `SKILL.md`
-Case study: `references/bfcm-skate-2026-case-study.md`
+Full skill: `SKILL.md` (Chinese: `SKILL.zh-CN.md`)
+Case study: `references/bfcm-skate-2026-case-study.md` (Chinese: `.zh-CN.md`)

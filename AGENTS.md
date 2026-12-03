@@ -67,4 +67,5 @@ These are case-study numbers, not universal guarantees:
 - `SKILL.md` — complete playbook, code patterns, budgets, checklists
 - `references/bfcm-skate-2026-case-study.md` — source thread breakdown and asset table
 - `PORTABILITY.md` — install paths for every supported harness
+- Chinese versions: `SKILL.zh-CN.md`, `references/bfcm-skate-2026-case-study.zh-CN.md`, `PORTABILITY.zh-CN.md`
 - Repository: https://github.com/guoyunfeifeifei/browser-3d-game-skill

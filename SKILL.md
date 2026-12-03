@@ -1,113 +1,113 @@
 ---
 name: browser-3d-game
-description: 制作高性能浏览器 3D 游戏（browser/web 3D game）：three.js/R3F、WebGPU、Rapier、程序化 toon 美术；覆盖 20MB 下载预算、合并网格、KTX2/meshopt、虚拟阴影、轨迹预测、WebTransport 联机与真实设备基准。用于网页 3D 游戏、街机/滑板/体育游戏、性能优化、技术方案评审，或拆解 Shopify BFCM skate 案例。
+description: Build high-performance browser 3D games with three.js/R3F, WebGPU, Rapier, and procedural toon art. Covers a sub-20MB download budget, merged meshes, KTX2/meshopt, virtual shadow maps, trajectory prediction, WebTransport multiplayer, and real-device benchmarking. Use for browser/web 3D games, arcade/skate/sports games, performance reviews, or deconstructing the Shopify BFCM skate case study.
 license: MIT
 ---
 
-# 浏览器 3D 游戏制作
+# Browser 3D Game Production
 
-本 skill 提炼自 Shopify 2026 BFCM 滑板游戏：Daniel Beauchamp（@pushmatrix）的 17 条技术线程 + 15 条作者回复。目标不是复刻这个游戏，而是复用它的制作方法：**用极端的下载和性能约束，倒逼范围、美术和技术选择**，以案例的 3 个月为参考，做出一个单关卡、风格化、手机浏览器也能跑的高帧率 3D 游戏。
+This skill is distilled from Shopify's 2026 BFCM skate game: 17 technical tweets and 15 author replies by Daniel Beauchamp ([@pushmatrix](https://x.com/pushmatrix)). The goal is not to clone that game, but to reuse its production method: **let extreme download and performance constraints drive scope, art direction, and technical choices**, and ship a single-level, stylized, high-frame-rate 3D game that runs in a mobile browser. Use the case's 3-month timeline as a reference, not a promise.
 
-完整原文拆解、资产表和作者回复见 `references/bfcm-skate-2026-case-study.md`。
+Full source breakdown, asset table, and author replies: `references/bfcm-skate-2026-case-study.md`.
 
-## 适用范围
+## Scope
 
-- **适合**：单关卡/小体量、风格化、街机/滑板/体育/跑酷、品牌互动、下载和帧率有硬指标、移动端必须可玩的项目。
-- **不适合**：开放世界、写实 3A、大规模联机、权威物理、必须支持老旧浏览器的项目。可以借用局部技术，但不要照搬整套管线。
+- **Good fit:** a single-level or small-scope stylized game; arcade, skate, sports, parkour, or brand-interactive 3D; a hard download/frame-rate budget; mobile must be playable.
+- **Poor fit:** open worlds, photoreal AAA, large-scale multiplayer, authoritative physics, or projects that must support very old browsers without a fallback. You can borrow individual techniques, but do not copy the whole pipeline.
 
-## 先记住三句话
+## Three things to remember
 
-1. **20MB 不是压缩出来的**，是范围、美术方向和管线共同决定的。案例里关卡占 40%，世界/UI 贴图只占 11%（服装贴图另计 15%）。
-2. **Draw call 是首要敌人**。合并网格、单 shader、角色合批，比任何微优化都有效。
-3. **手感优先于内容**。先用胶囊体、轨迹预测和自动技巧把“滑起来爽”做出来，再堆关卡和任务。
+1. **A 20MB build is not a compression pass.** It is the result of scope, art direction, and pipeline. In the case, the level was 40% of the download; world/UI textures were only 11% (clothing textures were another 15%).
+2. **Draw calls are the first enemy.** Merged meshes, one shader for the world, and runtime character merging matter more than micro-optimizations.
+3. **Feel comes before content.** Get the capsule controller, trajectory prediction, and auto-tricks to feel good first; then add levels and quests.
 
-## 快速启动：第一个 48 小时
+## Quick start: the first 48 hours
 
-不要先做美术/剧情/菜单。先做一个灰盒垂直切片：
+Do not start with art, story, or menus. Build a grey-box vertical slice:
 
-1. R3F + WebGPU + Rapier 空场景，跑通帧循环和固定时间步。
-2. 胶囊体 + 跟随相机 + 一个斜坡/平台，能滑、能跳、能落地。
-3. 加轨迹预测 + 落地辅助，调到手感“不容易摔、摔了也不挫败”。
-4. 加一个自动技巧 + 落地动画，验证“低门槛高观赏性”。
-5. 用 GPU timestamp/Chrome tracing 记录 baseline：帧时间、draw call、三角形。
-6. 只有以上都成立，再开始美术/关卡/内容。
+1. R3F + WebGPU + Rapier scene with a working frame loop and fixed timestep.
+2. Capsule + follow camera + one ramp/platform. You can roll, jump, and land.
+3. Trajectory prediction + landing assist, tuned until it feels forgiving but not out of control.
+4. One auto-trick + landing animation to validate "low skill floor, high spectacle."
+5. Record a baseline with GPU timestamps/Chrome tracing: frame time, draw calls, triangles.
+6. Only then start art, level, UI, and content.
 
-**灰盒验收**：能在一个灰盒关卡里连续滑 30 秒不摔，目标设备帧率达标，才进入下一阶段。
+**Grey-box gate:** you can skate a grey-box level for 30 seconds without falling, and the target device hits its frame budget. Then move on.
 
 ---
 
-## 0. 开工前：把约束写成一页纸
+## 0. Before you start: put the constraints on one page
 
-先产出 `GAME_BRIEF.md`，把下面每一项写成可测量的目标。没有数字的约束等于没有约束。
+Create `GAME_BRIEF.md` and make every item measurable. A constraint without a number is not a constraint.
 
-| 维度 | 必须回答的问题 | 建议目标（按项目调整） |
+| Dimension | Question to answer | Suggested target (adjust per project) |
 |---|---|---|
-| 平台 | 桌面 / iOS / Android / 低端安卓？WebGPU 覆盖率？ | 桌面优先，移动必须真机可玩 |
-| 帧率 | 桌面 120 还是 60？移动 60 还是 30？ | 桌面 8.3ms，移动 16.6ms 帧预算 |
-| 分辨率 | 4K 是渲染分辨率还是输出分辨率？ | 动态分辨率 + 质量档 |
-| 下载 | 首包 / 完整包上限？ | 完整包 <20MB，留 10% 余量 |
-| 首玩 | 从点击到可操作多久？ | 先定目标，再设计加载 |
-| 关卡 | 几个？多大？ | **1 个**高密度关卡 |
-| 角色 | 模块化还是整体？ | 模块化 + 运行时合并 |
-| 联机 | 需要吗？权威物理吗？ | 非权威位置同步即可 |
-| 品牌 | 数据/产品要不要进入世界？ | 用场景内 billboard，不打断玩法 |
-| 团队 | 几人、几个月、美术产能？ | 3 个月，小团队 |
-| 成功 | 时长、分享、转化、留存？ | 先定一个主指标 |
+| Platform | Desktop / iOS / Android / low-end Android? WebGPU coverage? | Desktop first; mobile must be tested on real devices |
+| Frame rate | Desktop 120 or 60? Mobile 60 or 30? | 8.3ms desktop, 16.6ms mobile frame budget |
+| Resolution | Is 4K the render resolution or output resolution? | Dynamic resolution + quality tiers |
+| Download | Initial / full build limits? | Full build <20MB, keep 10% headroom |
+| Time to play | Click to controllable? | Set the target before designing loading |
+| Levels | How many? How big? | **1** dense level |
+| Characters | Modular or one-piece? | Modular + runtime merge |
+| Multiplayer | Needed? Authoritative physics? | Non-authoritative position sync is enough |
+| Brand | Should data/product enter the world? | In-world billboards that do not interrupt play |
+| Team | How many people, how many months, art capacity? | 3 months, small team |
+| Success | Session length, shares, conversion, retention? | Pick one primary metric |
 
-**范围裁决原则**：每增加一个系统，都要问“它是否直接服务于核心 30 秒的乐趣？”不能回答就砍。
-
----
-
-## 1. 定范围：一个关卡，一个动作，三层内容
-
-案例的内容结构可以直接复用：
-
-1. **核心移动**：WASD 移动 + Space 跳跃；滑行、磨轨、落地。
-2. **表演系统**：轨迹预测 + 自动技巧，让玩家“看起来很厉害”。
-3. **目标层**：任务（quests）、挑战（challenges）、收集物。
-4. **秘密层**：完成全部任务/挑战后解锁隐藏关卡（案例是 Atlantis）。
-5. **社交层**：国家旗帜、全球玩家存在感（案例覆盖 170+ 国家）。
-6. **品牌层**：场景内 billboard 展示 Black Friday 实时数据，通关后回到 dashboard。
-
-**明确不做**：开放世界、多生态群系、背包、对话树、复杂战斗、UGC、权威物理服务器、十种敌人。单关卡做 300 个版本，比做 10 个平庸关卡更划算。
+**Scope rule:** for every new system, ask "does it directly serve the fun of the core 30 seconds?" If you cannot answer, cut it.
 
 ---
 
-## 2. 选技术栈：每层都要有降级方案
+## 1. Scope the game: one level, one action, three content layers
 
-| 层 | 案例选择 | 为什么 | 风险 / 降级 |
+The case's content structure is a useful template:
+
+1. **Core movement:** WASD + Space; roll, grind, land.
+2. **Performance system:** trajectory prediction + auto-tricks, so the player "looks good."
+3. **Goals:** quests, challenges, collectibles.
+4. **Secret layer:** a hidden level after all quests/challenges (Atlantis in the case).
+5. **Social layer:** country flags and a sense of other players (170+ countries in the case).
+6. **Brand layer:** in-world billboards showing Black Friday data; a transition back to the dashboard.
+
+**Explicitly out of scope:** open world, multiple biomes, inventory, dialogue trees, complex combat, UGC, authoritative physics servers, ten enemy types. Iterating one level 300 times is a better use of time than building ten mediocre levels.
+
+---
+
+## 2. Choose the stack: every layer needs a fallback
+
+| Layer | Case choice | Why | Risk / fallback |
 |---|---|---|---|
-| 应用 | React + @react-three/fiber v10 alpha | 声明式场景图，UI 与 3D 同栈 | alpha API 会变；锁版本，保留 WebGL 路径 |
-| 渲染 | three.js WebGPU renderer | compute shader、HDR、现代 GPU 特性 | WebGPU 覆盖率；降级 WebGLRenderer |
-| 物理 | Rapier + capsule collider | 快、小、足够做街机手感 | WASM 加载；可换自定义 arcade controller |
-| 几何压缩 | meshopt | 下载小、解码快 | 需要 decoder；构建期验证 |
-| 纹理 | KTX2 / Basis | GPU 压缩，避免主线程解码卡顿，省 VRAM | 工具链复杂；少量使用 |
-| 阴影 | 自研 Virtual Shadow Mapping（WebGPU compute） | 硬阴影是 toon 风格核心；避免巨大烘焙/级联阴影 | 复杂度高；降级烘焙/CSM |
-| 后处理 | outline + SMAA + bloom/tonemap | 手绘轮廓、抗锯齿、HDR 光感 | 移动端 pass 数要克制 |
-| 联机 | WebTransport datagrams + relay | UDP 语义，适合高频位置 | 需要 HTTP/3；降级 WebSocket |
-| 美术 | Blender + 自定义插件 | 程序化材质、低模、手绘感 | 插件要早做，否则后期返工 |
-| 音频 | 定制音乐 + Web Audio | 氛围与品牌记忆点 | 压缩、循环点、移动端自动播放限制 |
-| UI | DOM overlay + 场景内 billboard | 文本可访问、易迭代 | 避免 canvas 画大量文字 |
+| App | React + @react-three/fiber v10 alpha | Declarative scene graph; UI and 3D in one stack | Alpha APIs change; pin versions, keep a WebGL path |
+| Rendering | three.js WebGPU renderer | Compute shaders, HDR, modern GPU features | WebGPU coverage; fall back to WebGLRenderer |
+| Physics | Rapier + capsule collider | Fast, small, enough for arcade feel | WASM load; custom arcade controller is an option |
+| Geometry | meshopt | Small downloads, fast decode | Decoder cost; validate in the build |
+| Textures | KTX2 / Basis | GPU-compressed; avoids main-thread decode, saves VRAM | Tooling complexity; use sparingly |
+| Shadows | Custom Virtual Shadow Mapping (WebGPU compute) | Hard shadows are core to the toon look; avoids huge bakes/CSM | High complexity; fall back to baked/CSM |
+| Post | Outline + SMAA + bloom/tonemap | Hand-drawn edges, anti-aliasing, HDR glow | Limit passes on mobile |
+| Multiplayer | WebTransport datagrams + relay | UDP semantics for high-frequency positions | Needs HTTP/3; WebSocket fallback |
+| Art | Blender + custom plugin | Procedural materials, low-poly, hand-drawn feel | Build the plugin early or pay later |
+| Audio | Custom soundtrack + Web Audio | Atmosphere and brand memory | Compression, loop points, mobile autoplay |
+| UI | DOM overlay + in-world billboards | Accessible text, easy iteration | Avoid drawing lots of text in canvas |
 
-**R3F 使用纪律**：React 只负责结构和低频 UI；每帧变化（位置、相机、材质 uniform）在 `useFrame` 里直接改对象，**不要 setState**。否则 React 协调器会成为帧预算里的隐形税。
+**R3F discipline:** React owns structure and low-frequency UI. Per-frame changes (position, camera, material uniforms) mutate objects inside `useFrame`; **do not setState every frame**, or React reconciliation becomes an invisible tax on your frame budget.
 
 ---
 
-## 3. 手感原型：先做“滑起来爽”
+## 3. Feel prototype: make rolling feel good first
 
-### 3.1 控制器
+### 3.1 Controller
 
-- 胶囊体碰撞，固定时间步物理；渲染插值。
-- 相机相对移动；速度越快，转向越慢，避免瞬间转 180°。
-- 跳跃缓冲（jump buffer）、土狼时间（coyote time）、落地宽限（landing grace）。
-- 斜坡/磨轨用射线或触发器检测；离开边缘时保留动量。
-- 失败惩罚要轻：掉下去快速重生，不打断节奏。
+- Capsule collision, fixed-timestep physics, interpolated rendering.
+- Camera-relative movement; turn rate decreases with speed so the player cannot snap 180°.
+- Jump buffer, coyote time, landing grace.
+- Detect slopes/rails with rays or triggers; preserve momentum when leaving an edge.
+- Keep failure cheap: quick respawn, no long interruption.
 
-### 3.2 轨迹预测与落地辅助
+### 3.2 Trajectory prediction and landing assist
 
-案例的关键设计：**不是让玩家精准落地，而是预测落点并把他“送到”最优位置，同时自动播放技巧**。这是营销型/街机型游戏的核心——低门槛、高观赏性。
+The key design choice in the case: **do not demand a precise landing; predict it, send the player to the optimal spot, and play a trick automatically**. That is the core of a marketing/arcade game: low skill floor, high spectacle.
 
-伪代码：
+Pseudo-code:
 
 ```ts
 type Landing = { point: Vector3; normal: Vector3; t: number };
@@ -121,7 +121,7 @@ function predictLanding(pos: Vector3, vel: Vector3, world: World, gravity = -9.8
     v.y += gravity * dt;
     p.addScaledVector(v, dt);
 
-    // 从胶囊底部向下/沿速度方向做短射线
+    // Short ray from the capsule bottom, down/along velocity.
     const hit = world.castRay(p, v.clone().normalize(), 0.3);
     if (hit) return { point: p.clone(), normal: hit.normal, t };
   }
@@ -129,395 +129,395 @@ function predictLanding(pos: Vector3, vel: Vector3, world: World, gravity = -9.8
 }
 ```
 
-（API 仅为示意，按你的物理引擎调整。）
+(The API is illustrative; adapt it to your physics engine.)
 
-落地辅助规则：
+Landing-assist rules:
 
-- 只在空中且速度超过阈值时启用。
-- 在预测点周围做锥形/球形搜索，找标记为“可落地”的表面（坡道、平台、轨道出口）。
-- 用**有限加速度**把水平速度推向目标点，不要瞬移；保留前进速度。
-- 落地时对齐表面法线，播放落地动画/粒子。
-- 找不到合法落点时不要硬救，让物理自然发生；否则会破坏信任。
-- 辅助强度做成可调参数，针对不同设备/难度/玩家水平。
+- Enable only while airborne and above a speed threshold.
+- Search a cone/sphere around the predicted point for surfaces tagged "landable" (ramps, platforms, rail exits).
+- Use **limited acceleration** to push horizontal velocity toward the target; never teleport. Preserve forward speed.
+- Align to the surface normal on landing; play a landing animation/particles.
+- If no valid landing exists, do not force a save; let physics happen, or the assist loses trust.
+- Expose assist strength as a tuning parameter for device, difficulty, and player skill.
 
-### 3.3 自动技巧
+### 3.3 Auto-tricks
 
-状态机：`grounded → takeoff → air → trick → landing → grounded`。
+State machine: `grounded → takeoff → air → trick → landing → grounded`.
 
-- 起跳时记录离地时间、速度、输入方向。
-- 空中根据滞空时间、旋转输入、可用动画选择技巧。
-- 技巧动画与落地姿势做 crossfade；落地前 snap 到目标姿势，避免脚滑。
-- 加冷却和权重，避免每次都播同一个技巧。
-- 技巧是“表演”，不是“作弊”：UI 上可以显示名称/连击，让玩家理解发生了什么。
+- Record airtime, speed, and input direction at takeoff.
+- In the air, choose a trick from airtime, spin input, and available animations.
+- Crossfade trick and landing poses; snap to the target pose before landing to avoid foot sliding.
+- Add cooldowns and weights so the same trick does not play every time.
+- A trick is **performance**, not cheating: show its name/combo in the UI so the player understands what happened.
 
-### 3.4 IK 与次级运动
+### 3.4 IK and secondary motion
 
-- 基础动画 + 程序化叠加：左右倾斜、下蹲、落地压缩。
-- IK 只做少量骨骼（脊柱、腿），避免全身体 IK 的成本和抖动。
-- 布料/树叶用顶点 shader 加风；绳索/电缆在磨轨时用简单摆动，不要上物理。
-- 这些细节对“感觉”的提升很大，成本却很低。
+- Base animation + procedural layers: lean left/right, crouch, landing compression.
+- Use IK on a few bones (spine, legs), not full-body IK; avoid cost and jitter.
+- Cloth/leaves: vertex-shader wind. Ropes/cables: simple sway when grinding; do not simulate them with physics.
+- These details improve feel a lot at low cost.
 
-### 3.5 移动输入
+### 3.5 Mobile input
 
-案例确认：**滑动和按钮都支持**。不要二选一。
+The case confirms: **support both swipes and buttons**. Do not choose one.
 
-- 横屏为主，注意安全区。
-- 左侧虚拟摇杆/滑动，右侧跳跃/技巧按钮；也可全屏滑动。
-- 触控目标至少 44px；允许按键重映射/透明度。
-- 移动端首次进入给极短、可跳过的教学，不要弹大段文字。
+- Landscape-first; respect safe areas.
+- Left virtual stick/swipe, right jump/trick buttons; full-screen swipe is also valid.
+- Touch targets at least 44px; allow remapping/opacity.
+- On first mobile launch, give a very short, skippable tutorial; do not dump text.
 
-### 3.6 找领域专家
+### 3.6 Find a domain expert
 
-案例与滑板物理专家 @Der_Kevin 合作。**手感不是程序员闭门调出来的**：
+The case worked with skate physics expert @Der_Kevin. **Feel is not something a programmer tunes alone in a room**:
 
-- 每周至少一次真机/真人试玩，记录输入和轨迹。
-- 让专家定义“什么是一个好落地/好磨轨”，再翻译成参数。
-- 把参数暴露成调试面板，现场调，不要每次改代码。
+- Run a real-device/real-person playtest at least weekly; record input and trajectories.
+- Let the expert define "a good landing" and "a good grind," then translate that into parameters.
+- Expose parameters in a debug panel and tune live; do not recompile for every change.
 
 ---
 
-## 4. 美术与渲染：风格就是性能策略
+## 4. Art and rendering: style is a performance strategy
 
-案例的 Jet Set Radio 风格不是随便选的：平涂色块、硬阴影、轮廓线、低模，天然适合低带宽和高帧率。
+The case's Jet Set Radio-inspired look was not arbitrary: flat color blocks, hard shadows, outlines, and low-poly assets are naturally suited to low bandwidth and high frame rates.
 
-### 4.1 Toon 三件套
+### 4.1 The toon trio
 
-1. **平涂/阶梯光照**：albedo + 少量 ramp，避免复杂 PBR。
-2. **硬阴影**：阴影是风格的一部分，不是可选项。
-3. **轮廓线**：描边 pass，厚度 + 轻微不规则抖动；远处淡出，避免噪点；SMAA 抗锯齿。
+1. **Flat/stepped lighting:** albedo + a small ramp; avoid complex PBR.
+2. **Hard shadows:** shadows are part of the style, not an optional extra.
+3. **Outlines:** an outline pass with thickness and a subtle uneven wobble; fade with distance to avoid noise; SMAA for jagged edges.
 
-### 4.2 Uber shader：一个 shader 画整个世界
+### 4.2 Uber shader: one shader for the whole world
 
-目标：**draw call 随材质类型增长，而不是随物体数量增长**。
+Goal: **draw calls grow with material types, not with object count**.
 
-- 一个 world shader，用 pattern ID 区分棋盘格、木纹、混凝土、瓷砖等。
-- 程序化函数生成图案；叠加 grain、splotch、污渍。
-- 很多表面没有 UV：用 triplanar mapping（按法线混合三个投影）。
-- 大尺度变化用顶点色/AO，避免贴图。
-- 用 uniform 分支/switch，不要为每种材质编译一个 variant；控制 shader 代码体量。
-- 所有世界物体共享同一套光照/雾/阴影代码。
+- One world shader; a pattern ID selects checkerboard, wood, concrete, tile, etc.
+- Procedural functions generate patterns; layer grain, splotches, and stains.
+- Many surfaces have no UVs: use triplanar mapping (blend three projections by normal).
+- Use vertex color/AO for large-scale variation instead of textures.
+- Use uniform branches/switch; do not compile a variant per material; keep shader code compact.
+- All world objects share the same lighting/fog/shadow code.
 
-伪代码：
+Pseudo-code:
 
 ```glsl
-// 片段着色器里按 pattern 选择程序化函数
+// In the fragment shader, select a procedural function by pattern.
 vec3 albedo = patternColor(uPattern, vWorldPos, vNormal, vColor);
 albedo *= grain(vWorldPos * uGrainScale);
 albedo = mix(albedo, splotchColor, splotchMask(vWorldPos));
 ```
 
-### 4.3 Blender 自定义插件
+### 4.3 Blender custom plugin
 
-案例用 Blender 插件创作程序化材质。这是管线关键：
+The case authored procedural materials with a Blender plugin. This is a pipeline decision:
 
-- 美术在 Blender 里选 pattern、调 scale/color/grain/splotch，实时预览。
-- 导出时把参数写进 glTF extras 或一张很小的数据纹理。
-- 运行时把参数映射成 uniform；不要导出大量贴图。
-- 插件要早做。等到 300 个关卡版本再补，成本会失控。
+- Artists choose a pattern and tune scale/color/grain/splotch in Blender with live preview.
+- On export, write parameters into glTF extras or a tiny data texture.
+- At runtime, map parameters to uniforms; do not export lots of textures.
+- Build the plugin early. Adding it after 300 level versions is expensive.
 
-### 4.4 角色：运行时合并 skinned mesh
+### 4.4 Characters: merge skinned meshes at runtime
 
-案例把 head / top / bottom / shoes 合并成一个 skinned mesh，约 **0.15ms**。
+The case merges head/top/bottom/shoes into one skinned mesh in about **0.15ms**.
 
-实现模式：
+Pattern:
 
-- 所有部件共享同一套骨骼和动画。
-- 用图集把不同部件的贴图合并到一张（或少量）纹理。
-- 生成时合并 geometry，重映射 `skinIndex` / `skinWeight`，保留 skin attributes。
-- 按“服装组合”缓存合并结果；只在换装时重建，不要每帧合并。
-- 目标：一个角色一个 draw call（或按材质分少数几个）。
+- All parts share one skeleton and animation set.
+- Atlas the part textures into one (or a few) textures.
+- Merge geometry at spawn; remap `skinIndex`/`skinWeight` and keep skin attributes.
+- Cache the merged result per outfit; rebuild only on outfit change, never every frame.
+- Target one draw call per character (or a few by material).
 
-### 4.5 阴影：Virtual Shadow Mapping
+### 4.5 Shadows: Virtual Shadow Mapping
 
-案例的取舍：
+The case's trade-off:
 
-- 烘焙阴影：纹理巨大或模糊。
-- Cascaded Shadow Maps：移动端太贵。
-- 自研 VSM：世界切成巨大的虚拟网格瓦片；WebGPU compute 检查相机可见瓦片；只渲染新可见瓦片；缓存到 GPU。
-- 成本：**桌面 0.1ms，移动 1ms**。
-- 硬阴影保住了 toon 风格和远处细节。
+- Baked shadows: huge textures or blurry results.
+- Cascaded shadow maps: too expensive on mobile.
+- Custom VSM: split the world into a huge virtual grid of tiny tiles; WebGPU compute inspects what the camera sees; render only newly visible tiles; cache them on the GPU.
+- Cost: **0.1ms desktop, 1ms mobile**.
+- Hard shadows preserved the toon look and distant detail.
 
-实现要点（高阶玩法，谨慎采用）：
+Implementation notes (advanced; adopt carefully):
 
-- 页表（page table）把虚拟瓦片映射到物理阴影图集。
-- compute pass 标记可见/脏瓦片；按需分配、渲染、缓存。
-- 静态瓦片只渲染一次；动态物体经过时标脏。
-- 采样时做深度比较和过滤；处理页表边界/漏光。
-- 没有图形工程经验时，先用烘焙 + 局部动态阴影；不要为了 VSM 拖垮项目。
+- A page table maps virtual tiles to a physical shadow atlas.
+- A compute pass marks visible/dirty tiles; allocate, render, cache on demand.
+- Static tiles render once; mark dirty when dynamic objects pass through.
+- Sample with depth compare/filtering; handle page borders/leaks.
+- Without graphics-engineering experience, start with baked + local dynamic shadows; do not let VSM sink the project.
 
-### 4.6 HDR 与后处理
+### 4.6 HDR and post-processing
 
-- WebGPU 用 HDR framebuffer（如 rgba16float），让太阳、霓虹、光晕更亮。
-- Tone mapping + bloom + 颜色分级；输出到 sRGB。
-- 后处理 pass 数量按质量档控制；移动端减少 bloom 分辨率/跳过次要 pass。
-- 案例用后处理做“回到 dashboard”的转场，而不是加载新页面。
+- WebGPU HDR framebuffer (e.g. rgba16float) makes the sun, neon, and glows brighter.
+- Tone mapping + bloom + color grading; output to sRGB.
+- Control post passes by quality tier; reduce bloom resolution/skip secondary passes on mobile.
+- The case uses post-processing for the "return to dashboard" transition instead of loading a new page.
 
-### 4.7 场景内 billboard
+### 4.7 In-world billboards
 
-- 所有 billboard 共享一个 shader；数据通过 uniform/instance attribute 传入。
-- **不要用 render texture** 把 UI 渲染到场景；直接程序化绘制/采样少量数据纹理。
-- 品牌数据可视化要像“世界的一部分”，不要像贴片广告。
-- 案例用场景内 billboard 展示 Shopify Black Friday 数据，通关后回到 dashboard。
-
----
-
-## 5. 建关卡：300 个版本是方法，不是苦劳
-
-案例：一个关卡，手工迭代 **300+ 版本**，最终 **<500k 三角形**，大部分是**一个巨大的合并 mesh，没有 LOD**。
-
-### 5.1 管线
-
-1. Blender 里 blockout，用胶囊体跑图，先验证坡道、磨轨、落地空间。
-2. 标记可落地表面、轨道、挑战点、隐藏区域。
-3. 按材质合并静态几何；导出 glTF + 简化碰撞体。
-4. 运行时一个 merged mesh；视锥/分区裁剪；不需要 LOD。
-5. 碰撞与渲染分离：渲染可以合并，碰撞用简化网格/基础体。
-6. 每次改动一键导出、一键跑图；版本号 + 截图 + 试玩记录。
-
-### 5.2 为什么可以没有 LOD
-
-- 单关卡、相机受限、静态几何，合并后由视锥/分区裁剪控制。
-- 500k 三角形对现代 GPU 不算多；真正的瓶颈是 draw call 和 shader。
-- 如果关卡是开放世界/多区域/大量动态物体，LOD 仍然必要。**不要教条化**。
-
-### 5.3 关卡设计检查
-
-- 前 30 秒能否让玩家完成一次“跳起 → 落地 → 自动技巧”的爽点？
-- 每个区域是否有明确的视觉锚点（billboard、颜色、地标）？
-- 磨轨/坡道是否有足够的进入/退出空间？
-- 掉下去是否快速重生，不惩罚？
-- 挑战点是否可以被看见、被理解、被完成？
-- 隐藏关卡是否有线索，而不是纯随机？
+- All billboards share one shader; data arrives via uniforms/instance attributes.
+- **Do not use render textures** to put UI into the scene; draw procedurally or sample a small data texture.
+- Brand data should feel like part of the world, not a sticker ad.
+- The case uses in-world billboards for Shopify Black Friday data, then transitions back to the dashboard.
 
 ---
 
-## 6. 内容、联机与品牌层
+## 5. Build the level: 300 versions is a method, not busywork
 
-### 6.1 任务与挑战
+The case: one level, **300+ handmade iterations**, final **<500k triangles**, mostly **one giant merged mesh without LODs**.
 
-- 案例有 quests + challenges；有玩家完成 8/8 任务，作者确认完成所有挑战和任务后有隐藏关卡。
-- 任务设计成“引导玩家去关卡里好玩的地方”，而不是清单式跑腿。
-- 挑战给玩家重玩理由；奖励可以是外观/旗帜/secret 线索。
-- 隐藏关卡（Atlantis）是完成度的奖励，也是社区话题。
+### 5.1 Pipeline
 
-### 6.2 联机：只同步必要的东西
+1. Blockout in Blender; run the capsule through it to validate ramps, grinds, and landing space.
+2. Tag landable surfaces, rails, challenge points, and secret areas.
+3. Merge static geometry by material; export glTF + simplified collision.
+4. One merged mesh at runtime; frustum/sector culling; no LOD needed.
+5. Separate collision from rendering: merge the render mesh, use simplified meshes/primitives for collision.
+6. One-click export and one-click run; version number + screenshot + playtest notes.
 
-案例：玩家位置通过 **WebTransport** 发到 relay server，使用 UDP 语义；高频、可丢包。
+### 5.2 Why no LOD can work
 
-- 只同步位置/朝向/动画状态/旗帜；不要同步物理权威。
-- 固定发送率（如 10–20Hz），客户端插值/外推；距离远时 snap。
-- 兴趣管理：只发给附近的玩家；relay 不做重物理。
-- 处理丢包/乱序/延迟；提供“关闭联机”选项。
-- 降级：WebSocket 也能用，但高频位置会受 TCP 队头阻塞影响。
-- 旗帜是低成本社交钩子：案例最后加上，覆盖 170+ 国家。
+- Single level, constrained camera, static geometry; merged mesh + frustum/sector culling is enough.
+- 500k triangles is not a lot for a modern GPU; the real bottleneck is draw calls and shaders.
+- If the level is an open world, multiple regions, or full of dynamic objects, LOD is still necessary. **Do not turn this into dogma.**
 
-### 6.3 音频
+### 5.3 Level design checks
 
-- 定制 soundtrack 比买库更有记忆点；案例与 j3n2000 合作。
-- 循环点要无缝；移动端注意自动播放策略（首次交互后启动）。
-- 音效分层：滑行、落地、磨轨、技巧、UI；压缩成单声道/低码率。
-- 音频也占预算：案例音效 1.05MB（6%）。
-
-### 6.4 品牌层
-
-- 如果游戏是品牌营销：先问“品牌数据/产品如何成为世界的一部分？”
-- 案例用 Black Friday 数据 billboard + dashboard 转场，游戏本身是数据可视化。
-- 品牌露出要克制：场景喷绘、billboard、NPC 服装都可以；不要打断玩法。
-- 纯前端代码可以部署在 Shopify 等托管平台；实时服务单独部署。
+- Can the player hit "jump → land → auto-trick" in the first 30 seconds?
+- Does every area have a clear visual anchor (billboard, color, landmark)?
+- Do rails/ramps have enough entry/exit space?
+- Is falling cheap and fast to recover from?
+- Can challenge points be seen, understood, and completed?
+- Does the secret level have clues rather than pure randomness?
 
 ---
 
-## 7. 性能工程：把“优化”变成流水线
+## 6. Content, multiplayer, and brand layer
 
-### 7.1 预算表
+### 6.1 Quests and challenges
 
-| 指标 | 桌面目标 | 移动目标 | 测量 |
+- The case has quests + challenges; one player completed 8/8 quests, and the author confirmed a secret level after all challenges and quests.
+- Design quests to guide players toward the fun parts of the level, not as a checklist of errands.
+- Challenges give a reason to replay; rewards can be cosmetics/flags/secret clues.
+- The hidden level (Atlantis) rewards completion and creates community buzz.
+
+### 6.2 Multiplayer: sync only what you need
+
+The case broadcasts player positions to a relay server over **WebTransport**, using UDP semantics: high frequency, loss-tolerant.
+
+- Sync position/facing/animation state/flags only; do not sync authoritative physics.
+- Fixed send rate (e.g. 10–20Hz); interpolate/extrapolate on clients; snap when far away.
+- Interest management: send only to nearby players; the relay does no heavy physics.
+- Handle loss/reordering/latency; offer a "disable multiplayer" option.
+- Fallback: WebSocket works, but high-frequency positions suffer TCP head-of-line blocking.
+- Flags are a cheap social hook: added late in the case and still reached 170+ countries.
+
+### 6.3 Audio
+
+- A custom soundtrack is more memorable than a library; the case worked with j3n2000.
+- Seamless loop points; respect mobile autoplay (start after first interaction).
+- Layer SFX: roll, land, grind, trick, UI; compress to mono/low bitrate.
+- Audio is part of the budget: the case's SFX were 1.05MB (6%).
+
+### 6.4 Brand layer
+
+- If the game is brand marketing, ask first: "how do the brand's data/products become part of the world?"
+- The case uses Black Friday data billboards + a dashboard transition; the game itself is a data visualization.
+- Keep brand placement restrained: environmental paint, billboards, NPC clothing; never interrupt play.
+- Pure front-end code can be hosted on Shopify and similar platforms; realtime services deploy separately.
+
+---
+
+## 7. Performance engineering: make optimization a pipeline
+
+### 7.1 Budget table
+
+| Metric | Desktop target | Mobile target | Measurement |
 |---|---|---|---|
-| 帧时间 p95 | 8.3ms（120fps） | 16.6ms（60fps） | PerformanceObserver / GPU timestamp |
-| Draw calls | 随材质/角色增长，不随物体数增长 | 同左，更严格 | RenderDoc / WebGPU debug |
-| 三角形 | 案例 <500k | 同左或更低 | 引擎统计 |
-| 纹理内存 | 少量 GPU 压缩纹理（KTX2） | 更少 | GPU memory query |
-| JS 堆 | 稳定，无每帧分配 | 同左 | Performance.memory / heap snapshot |
-| 下载 | <20MB | 同左 | Network panel / bundle analyzer |
-| 首玩 | 先定目标 | 更严格 | 自定义 mark |
+| Frame time p95 | 8.3ms (120fps) | 16.6ms (60fps) | PerformanceObserver / GPU timestamp |
+| Draw calls | Grows with materials/characters, not objects | Same, stricter | RenderDoc / WebGPU debug |
+| Triangles | Case <500k | Same or lower | Engine stats |
+| Texture memory | Few GPU-compressed textures (KTX2) | Less | GPU memory query |
+| JS heap | Stable, no per-frame allocation | Same | Performance.memory / heap snapshot |
+| Download | <20MB | Same | Network panel / bundle analyzer |
+| Time to play | Set the target | Stricter | Custom mark |
 
-### 7.2 基准矩阵
+### 7.2 Benchmark matrix
 
-不要只测“我的电脑”。至少覆盖：
+Do not test only "my computer." Cover at least:
 
-- 设备：低端 Android、中端 Android、iPhone、桌面核显、桌面独显。
-- 浏览器：Chrome/Edge、Safari、Firefox（按受众取舍）。
-- 分辨率：720p / 1080p / 1440p / 4K；动态分辨率开关。
-- 质量档：Low / Medium / High / Ultra。
-- 场景：开阔地、磨轨/绳索、人群、billboard、dashboard 转场、首次加载、重生。
-- 网络：4G/弱网/高延迟/丢包。
+- Devices: low-end Android, mid-range Android, iPhone, desktop integrated GPU, desktop discrete GPU.
+- Browsers: Chrome/Edge, Safari, Firefox (by audience).
+- Resolutions: 720p / 1080p / 1440p / 4K; dynamic resolution on/off.
+- Quality tiers: Low / Medium / High / Ultra.
+- Scenarios: open area, grind/ropes, crowd, billboards, dashboard transition, first load, respawn.
+- Network: 4G, weak signal, high latency, packet loss.
 
-### 7.3 优化顺序
+### 7.3 Optimization order
 
-1. **范围和布局**：减少可见物体、合并区域、控制视野。
-2. **Draw call**：合并静态 mesh、角色合批、实例化、图集。
-3. **Shader variant**：uber shader、去掉未使用 feature、合并相似 variant。
-4. **Overdraw / 后处理**：透明层、粒子、bloom 分辨率。
-5. **纹理**：数量、分辨率、KTX2、mipmap。
-6. **几何**：meshopt、减面、顶点属性压缩。
-7. **物理/网络 tick**：固定步长、休眠、降低发送率。
+1. **Scope and layout:** reduce visible objects, merge regions, control sightlines.
+2. **Draw calls:** merge static meshes, batch characters, instance, atlas.
+3. **Shader variants:** uber shader, remove unused features, merge similar variants.
+4. **Overdraw/post:** transparent layers, particles, bloom resolution.
+5. **Textures:** count, resolution, KTX2, mipmaps.
+6. **Geometry:** meshopt, decimate, compress vertex attributes.
+7. **Physics/network tick:** fixed step, sleep, lower send rate.
 
-### 7.4 自动化基准
+### 7.4 Automated benchmarking
 
-案例作者把多台手机一直连着跑 benchmark，并让 agents 循环寻找“哪里可以 trim/combine shaders，同时保持低内存”。
+The case author kept multiple phones connected and benchmarking continuously, and had agents loop to find "where to trim/combine shaders while keeping memory low."
 
-落地方式：
+How to apply it:
 
-- CI 每次 PR 跑基准场景，和 baseline 比较；p95 回退超过阈值就失败。
-- 用 Playwright/CDP/WebGPU timestamp 采集帧时间、draw call、显存。
-- 真机 lab（USB/远程设备农场），不要只跑模拟器。
-- Agent 循环：读取 trace → 找最贵的 shader variant/材质 → 提出合并/裁剪方案 → 开 PR → 人类 review。
-- 把“性能预算”写进 Definition of Done，而不是上线前才想起。
+- Run benchmark scenes on every PR in CI; compare against baseline; fail if p95 regresses beyond a threshold.
+- Collect frame time, draw calls, and VRAM with Playwright/CDP/WebGPU timestamps.
+- Use a real-device lab (USB/remote device farm), not only emulators.
+- Agent loop: read traces → find the most expensive shader variant/material → propose merges/cuts → open a PR → human review.
+- Put "performance budget" into the Definition of Done, not into a pre-launch panic.
 
 ---
 
-## 8. 资产预算：案例的 18.4MB 分布
+## 8. Asset budget: the case's 18.4MB distribution
 
-| 资产类别 | 下载大小 | 占比 | 启示 |
+| Asset category | Download size | Share | Takeaway |
 |---|---:|---:|---|
-| 关卡 beach.glb | 7.30 MB | 40% | 关卡是最大资产；合并 + meshopt |
-| 服装模型 + 贴图 | 2.74 MB | 15% | 模块化角色；图集 |
-| JavaScript（物理/渲染） | 2.23 MB | 12% | JS 也是大头；tree-shake/code split |
-| 其他世界/UI 贴图 | 2.05 MB | 11% | 少量 KTX2，不要滥用 |
-| 音效 | 1.05 MB | 6% | 压缩、单声道、循环 |
-| 其他数据（常春藤/灯光/dashboard 录制/loader） | 0.91 MB | 5% | 数据也要预算 |
-| NPC 模型 | 0.80 MB | 4% | 复用骨架/动画 |
-| 骑手模型 + 动画 | 0.75 MB | 4% | 动画压缩 |
-| KTX2 解码器 | 0.26 MB | 1% | 必要开销 |
-| 道具模型 | 0.13 MB | <1% | 合并 |
-| 字体 + CSS | 0.12 MB | <1% | 子集化 |
-| **总计** | **~18.4 MB** | **100%** | 案例只剩 ~8%；建议留 10% |
+| Beach level — beach.glb | 7.30 MB | 40% | The level is the largest asset; merge + meshopt |
+| Wearable models + clothing textures | 2.74 MB | 15% | Modular characters; atlases |
+| JavaScript (physics/rendering) | 2.23 MB | 12% | JS is significant; tree-shake/code split |
+| Other world/UI textures and images | 2.05 MB | 11% | Few KTX2 textures; do not overuse |
+| Sound effects | 1.05 MB | 6% | Compress, mono, loop |
+| Other data (ivy/lighting/dashboard recordings/loader) | 0.91 MB | 5% | Data needs a budget too |
+| NPC models | 0.80 MB | 4% | Reuse skeletons/animations |
+| Rider model + animations | 0.75 MB | 4% | Animation compression |
+| KTX2 decoder | 0.26 MB | 1% | Necessary overhead |
+| Prop models | 0.13 MB | <1% | Merge |
+| Fonts + CSS | 0.12 MB | <1% | Subset |
+| **Total** | **~18.4 MB** | **100%** | The case had ~8% headroom; aim for 10% |
 
-**结论**：贴图不是预算大头；关卡几何、角色、JS 才是。先把关卡和角色管线做对，再谈贴图压缩。
-
----
-
-## 9. 发布与运营
-
-- **静态优先**：游戏本体是纯前端；CDN + Brotli + 长缓存 + 版本化文件名。
-- **渐进加载**：首屏只加载可玩必需；其余按区域/章节 lazy load；显示真实进度。
-- **Shader 预热**：WebGPU pipeline 编译可能造成首帧卡顿；在加载/教程阶段预热常用材质。
-- **WebTransport**：需要 HTTPS/HTTP3；准备 WebSocket 降级；relay 服务独立部署、可扩缩。
-- **移动 QA**：iOS Safari、Android Chrome、低端机、弱网、后台切换、横竖屏、安全区、触摸。
-- **上线监控**：帧率、加载失败、WebGPU 初始化失败、网络错误、关卡卡死。
-- **社区运营**：案例作者在评论区持续回复，补充资产分布、隐藏关卡、移动输入等细节；技术线程本身就是营销。
-- **快速修复**：上线后 bug 修复要快；案例玩家反馈首日发现 bug，团队快速修复。
+**Conclusion:** textures are not the main budget; level geometry, characters, and JS are. Get the level and character pipelines right before obsessing over texture compression.
 
 ---
 
-## 10. 验收清单
+## 9. Launch and live operations
 
-### 范围
-- [ ] 只有一个核心关卡/核心动作，能在 30 秒内展示爽点。
-- [ ] 每个系统都能回答“它如何服务于核心乐趣”。
-- [ ] 有隐藏关卡/通关奖励/社区话题点。
-
-### 手感
-- [ ] 键鼠和触屏都能完成移动、跳跃、技巧。
-- [ ] 有轨迹预测/落地辅助，且不会让玩家失去控制感。
-- [ ] 有自动技巧/表演系统，低门槛高观赏性。
-- [ ] IK/次级运动让角色不僵硬。
-- [ ] 与领域专家/真人试玩至少每两周一验。
-
-### 美术
-- [ ] 风格化方向能同时降低渲染成本（toon/平涂/硬阴影/低模）。
-- [ ] 世界材质主要靠 uber shader + 程序化图案，而不是大量贴图。
-- [ ] 角色是模块化合并 skinned mesh，draw call 受控。
-- [ ] 轮廓线有厚度/抖动/远处淡出，SMAA 正常。
-- [ ] 阴影方案在目标设备上达到预算（VSM 或降级方案）。
-
-### 性能
-- [ ] 有真实设备基准矩阵和 baseline。
-- [ ] CI 能拦住帧时间/draw call/包体回退。
-- [ ] 纹理以 KTX2 为主，数量少，无主线程解码卡顿。
-- [ ] 关卡是合并 mesh，三角形 < 预算，无不必要的 LOD。
-- [ ] 移动端 60fps 目标达成（或明确 30fps 档）。
-- [ ] 首次加载/转场/重生没有明显卡顿。
-
-### 包体
-- [ ] 完整包 < 20MB（或项目目标），留 10% 余量。
-- [ ] 资产预算表逐项跟踪，构建时自动检查。
-- [ ] JS 体积受控，无重复依赖/大库。
-- [ ] 音频/字体/图集都压缩。
-
-### 上线
-- [ ] 静态部署 + CDN + 缓存策略。
-- [ ] 联机有降级/关闭选项，弱网可玩。
-- [ ] iOS/Android/桌面主要浏览器通过。
-- [ ] 有加载失败/WebGPU 失败/网络错误的兜底页面。
-- [ ] 上线后监控和快速修复流程就绪。
+- **Static-first:** the game is pure front-end; CDN + Brotli + long cache + versioned filenames.
+- **Progressive loading:** load only what is playable first; lazy-load the rest by area/chapter; show real progress.
+- **Shader warm-up:** WebGPU pipeline compilation can hitch the first frame; warm up common materials during loading/tutorial.
+- **WebTransport:** needs HTTPS/HTTP3; prepare a WebSocket fallback; deploy the relay separately and scale it.
+- **Mobile QA:** iOS Safari, Android Chrome, low-end devices, weak networks, backgrounding, orientation, safe areas, touch.
+- **Monitoring:** frame rate, load failures, WebGPU init failures, network errors, stuck levels.
+- **Community:** the case author kept replying in the comments with asset distribution, the hidden level, mobile input, etc.; the tech thread itself was marketing.
+- **Fast fixes:** fix launch bugs quickly; players reported a day-one bug and the team fixed it fast.
 
 ---
 
-## 11. 反模式
+## 10. Acceptance checklist
 
-1. **把 20MB 当成最后压缩一下**：它是范围/美术/管线问题。
-2. **每个物体一个材质**：draw call 爆炸；先合并/图集/uber shader。
-3. **大量 PNG/JPG 贴图**：主线程解码卡顿；用 KTX2，且少用。
-4. **为单关卡做复杂 LOD**：合并 + 裁剪可能更简单有效。
-5. **烘焙巨大阴影图**：模糊/占内存；考虑 VSM 或局部动态阴影。
-6. **高频位置走 TCP/WebSocket**：队头阻塞；用 WebTransport datagram。
-7. **只测桌面 Chrome**：移动端才是约束；真机、弱网、低端机。
-8. **先堆内容再优化**：架构和管线要一开始就为预算设计。
-9. **自动技巧做成“作弊”**：它是表演/可访问性设计，要解释、要可控。
-10. **移动端只做一种输入**：滑动和按钮都支持。
-11. **没有 benchmark baseline**：无法判断优化是否有效。
-12. **迷信 WebGPU-only**：准备 WebGL/降级路径，按受众决定。
+### Scope
+- [ ] One core level/core action that shows the fun within 30 seconds.
+- [ ] Every system answers "how does it serve the core fun?"
+- [ ] A hidden level/reward/community hook exists.
+
+### Feel
+- [ ] Keyboard/mouse and touch can both move, jump, and trick.
+- [ ] Trajectory prediction/landing assist exists without removing control.
+- [ ] Auto-tricks/performance system creates a low floor and high spectacle.
+- [ ] IK/secondary motion keeps the character from feeling stiff.
+- [ ] A domain expert/real playtest validates feel at least every two weeks.
+
+### Art
+- [ ] The stylized direction also lowers rendering cost (toon/flat/hard shadows/low-poly).
+- [ ] World materials use an uber shader + procedural patterns, not many textures.
+- [ ] Characters are modular merged skinned meshes with controlled draw calls.
+- [ ] Outlines have thickness/wobble/distance fade; SMAA works.
+- [ ] The shadow solution meets budget on target devices (VSM or fallback).
+
+### Performance
+- [ ] A real-device benchmark matrix and baseline exist.
+- [ ] CI blocks regressions in frame time/draw calls/build size.
+- [ ] Textures are mostly KTX2, few, with no main-thread decode hitches.
+- [ ] The level is a merged mesh under the triangle budget, with no unnecessary LOD.
+- [ ] Mobile hits 60fps (or has an explicit 30fps tier).
+- [ ] First load/transition/respawn has no obvious hitch.
+
+### Build size
+- [ ] Full build <20MB (or the project target), with 10% headroom.
+- [ ] The asset budget is tracked per item and checked in the build.
+- [ ] JS size is controlled; no duplicate dependencies/large libraries.
+- [ ] Audio/fonts/atlases are compressed.
+
+### Launch
+- [ ] Static deployment + CDN + cache policy.
+- [ ] Multiplayer has a fallback/off switch and works on weak networks.
+- [ ] iOS/Android/main desktop browsers pass.
+- [ ] Fallback pages exist for load failure/WebGPU failure/network errors.
+- [ ] Monitoring and a fast-fix process are ready.
 
 ---
 
-## 12. 交付物模板
+## 11. Anti-patterns
 
-开工时至少创建这些文件（可放在项目根目录）：
+1. **Treating 20MB as a final compression pass.** It is a scope/art/pipeline problem.
+2. **One material per object.** Draw calls explode; merge/atlas/uber shader first.
+3. **Lots of PNG/JPG textures.** Main-thread decode hitches; use KTX2 and use fewer.
+4. **Complex LOD for a single level.** Merging + culling is often simpler and better.
+5. **Baking enormous shadow maps.** Blurry or memory-heavy; consider VSM or local dynamic shadows.
+6. **High-frequency positions over TCP/WebSocket.** Head-of-line blocking; use WebTransport datagrams.
+7. **Testing only desktop Chrome.** Mobile is the constraint; real devices, weak networks, low-end hardware.
+8. **Stacking content before optimizing.** Design architecture and pipeline for the budget from day one.
+9. **Treating auto-tricks as "cheating."** They are performance/accessibility design; explain and control them.
+10. **Only one mobile input scheme.** Support both swipes and buttons.
+11. **No benchmark baseline.** You cannot tell whether an optimization worked.
+12. **WebGPU-only dogma.** Prepare a WebGL/fallback path and decide by audience.
+
+---
+
+## 12. Deliverable templates
+
+Create these files at the start of the project:
 
 ### `GAME_BRIEF.md`
-- 一句话卖点
-- 核心 30 秒循环
-- 目标平台/帧率/下载预算
-- 美术参考 3 张图 + 3 个关键词
-- 内容清单（关卡/任务/挑战/秘密/社交）
-- 成功指标
-- 明确不做清单
+- One-sentence pitch
+- Core 30-second loop
+- Target platforms/frame rate/download budget
+- Three art references + three keywords
+- Content list (levels/quests/challenges/secrets/social)
+- Success metric
+- Explicit "not doing" list
 
 ### `TECH_PLAN.md`
-- 渲染/物理/网络/音频/UI 选型
-- 每个选型的风险与降级方案
-- 性能预算表
-- 基准矩阵
-- 关键技术风险（VSM/WebGPU/WebTransport）的 spike 计划
+- Rendering/physics/network/audio/UI choices
+- Risks and fallbacks for each choice
+- Performance budget table
+- Benchmark matrix
+- Spike plan for key risks (VSM/WebGPU/WebTransport)
 
 ### `ASSET_BUDGET.md`
-- 按类别列出预算（关卡/角色/JS/贴图/音频/字体/其他）
-- 每项负责人/当前大小/上限
-- 构建时自动检查
-- 与案例 18.4MB 分布对照（仅参考，不照抄）
+- Budget by category (level/characters/JS/textures/audio/fonts/other)
+- Owner/current size/limit per item
+- Automated build check
+- Compare against the case's 18.4MB distribution (reference only, do not copy)
 
 ### `BENCHMARK.md`
-- 设备/浏览器/分辨率/质量档/场景矩阵
-- 指标定义（p50/p95/p99、GPU/CPU、draw call、显存）
-- baseline 与回归阈值
-- 真机 lab 操作说明
-- Agent/CI 自动化流程
+- Device/browser/resolution/quality/scenario matrix
+- Metric definitions (p50/p95/p99, GPU/CPU, draw calls, VRAM)
+- Baseline and regression thresholds
+- Real-device lab instructions
+- Agent/CI automation flow
 
 ### `LAUNCH.md`
-- 部署/CDN/缓存
-- 加载/失败兜底
-- 移动端 QA 清单
-- 监控指标
-- 上线后修复/运营流程
+- Deployment/CDN/cache
+- Loading/failure fallbacks
+- Mobile QA checklist
+- Monitoring metrics
+- Post-launch fix/live-ops process
 
 ---
 
-## 参考
+## References
 
-- 案例拆解与原文：`references/bfcm-skate-2026-case-study.md`
-- 游戏：https://bfcm.shop/skate
-- 作者线程：https://x.com/pushmatrix/status/2128134410180448618
-- 资产分布图：https://x.com/pushmatrix/status/2128258280438833576
+- Case study and sources: `references/bfcm-skate-2026-case-study.md`
+- Game: https://bfcm.shop/skate
+- Author thread: https://x.com/pushmatrix/status/2128134410180448618
+- Asset distribution: https://x.com/pushmatrix/status/2128258280438833576
 
-> 注意：推文中的帧率、包体、耗时都是作者自述的案例数据，不是通用保证。把它们当作“可行性证据”和“预算参考”，在自己的设备/内容上重新测量。
+> Note: the frame rates, build sizes, and timings in the tweets are the author's reported case data, not universal guarantees. Treat them as feasibility evidence and budget references, then re-measure on your own devices and content.

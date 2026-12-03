@@ -22,6 +22,6 @@ If your Gemini CLI version does not support skills, treat this file as context a
 - Multiplayer can be presence-only over WebTransport datagrams.
 - Ship a secret level/reward for completion.
 
-Full skill: `SKILL.md`
-Case study: `references/bfcm-skate-2026-case-study.md`
+Full skill: `SKILL.md` (Chinese: `SKILL.zh-CN.md`)
+Case study: `references/bfcm-skate-2026-case-study.md` (Chinese: `.zh-CN.md`)
 Install paths: `PORTABILITY.md`

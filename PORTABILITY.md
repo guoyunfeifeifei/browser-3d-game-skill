@@ -1,158 +1,160 @@
-# Harness 适配指南
+# Harness Compatibility Guide
 
-这个仓库不是 OpenCode 专用插件，而是一个 **Agent Skill**：核心文件是根目录的 `SKILL.md`，遵循开放的 [Agent Skills](https://agentskills.io) 标准。只要 harness 支持这个标准，同一份 `SKILL.md` 就可以直接使用；不支持 skills 的 harness 使用 `AGENTS.md` / `GEMINI.md` / `CONVENTIONS.md` 作为降级方案。
+**English** | [简体中文](PORTABILITY.zh-CN.md)
 
-> 路径会随 harness 版本变化。下表基于 2026-12 的官方文档/兼容矩阵整理；安装前建议对照你的 harness 文档确认一次。
+This repository is not an OpenCode-only plugin. It is an **Agent Skill**: the canonical English skill is `SKILL.md`, the Chinese version is `SKILL.zh-CN.md`, and both follow the open [Agent Skills](https://agentskills.io) standard. Any harness that implements the standard can use the same `SKILL.md`; harnesses without skills use `AGENTS.md` / `GEMINI.md` / `CONVENTIONS.md` as fallbacks.
 
-## 最省事：用 skills CLI 自动安装
+> Paths change with harness versions. The table below was compiled from official docs and the compatibility matrix in December 2026; check your harness docs before installing.
 
-需要 Node.js 22.20+。在项目目录运行：
+## Easiest: install with the skills CLI
+
+Requires Node.js 22.20+. Run this in your project:
 
 ```bash
-# 自动检测已安装的 harness，按提示选择
+# Auto-detect installed harnesses and choose where to install
 npx skills add guoyunfeifeifei/browser-3d-game-skill
 
-# 只装到 Claude Code
+# Install only to Claude Code
 npx skills add guoyunfeifeifei/browser-3d-game-skill -a claude-code
 
-# 装到所有项目（global）
+# Install globally
 npx skills add guoyunfeifeifei/browser-3d-game-skill -g
 
-# 仓库只有一个 skill，也可以显式指定
+# The repo has one skill, but you can specify it explicitly
 npx skills add guoyunfeifeifei/browser-3d-game-skill --skill browser-3d-game
 ```
 
-该 CLI 支持 OpenCode、Claude Code、Codex、Cursor、Gemini CLI、Windsurf、Cline、Roo Code、Continue、GitHub Copilot、Kiro、Junie、Trae、Warp、Goose、OpenHands、Kilo Code、Augment、Qwen Code、Zed 等 80+ 个 harness，具体以 [supported agents](https://github.com/vercel-labs/skills/blob/main/docs/agents.md) 为准。
+The CLI supports 80+ harnesses, including OpenCode, Claude Code, Codex, Cursor, Gemini CLI, Windsurf, Cline, Roo Code, Continue, GitHub Copilot, Kiro, Junie, Trae, Warp, Goose, OpenHands, Kilo Code, Augment, Qwen Code, and Zed. See the [supported agents matrix](https://github.com/vercel-labs/skills/blob/main/docs/agents.md).
 
-> 已验证：本仓库可用 `npx skills add ... -a universal` 和 `-a claude-code` 分别安装到 `.agents/skills/` 与 `.claude/skills/`。
+> Verified: this repository installs with `npx skills add ... -a universal` into `.agents/skills/` and with `-a claude-code` into `.claude/skills/`.
 
-## 手动安装
+## Manual install
 
-把整个仓库复制/克隆为技能目录，目录名建议用 `browser-3d-game`：
+Clone/copy the whole repository as a skill folder; the folder name should be `browser-3d-game`.
 
 ```bash
-# 项目级通用位置（很多 harness 都会读）
+# Universal project-level location (read by many harnesses)
 git clone https://github.com/guoyunfeifeifei/browser-3d-game-skill.git .agents/skills/browser-3d-game
 
-# OpenCode 全局
+# OpenCode global
 git clone https://github.com/guoyunfeifeifei/browser-3d-game-skill.git ~/.config/opencode/skills/browser-3d-game
 
-# Claude Code 全局
+# Claude Code global
 git clone https://github.com/guoyunfeifeifei/browser-3d-game-skill.git ~/.claude/skills/browser-3d-game
 ```
 
-Windows 下把 `~` 换成 `$env:USERPROFILE`。
+On Windows, replace `~` with `$env:USERPROFILE`.
 
-## 主流 harness 路径
+## Mainstream harness paths
 
-| Harness | 项目级目录 | 全局目录 | 备注 |
+| Harness | Project directory | Global directory | Notes |
 |---|---|---|---|
-| 通用 / Amp / Replit / Universal | `.agents/skills/` | `~/.config/agents/skills/` 或 `~/.agents/skills/` | 最通用的跨 agent 位置 |
-| OpenCode | `.opencode/skills/` 或 `.agents/skills/` | `~/.config/opencode/skills/` | 也兼容 `.claude/skills`、`.agents/skills` |
-| Claude Code | `.claude/skills/` | `~/.claude/skills/` | Agent Skills 标准的主要推动者 |
-| Codex CLI | `.agents/skills/` 或 `.codex/skills/` | `~/.agents/skills/` 或 `~/.codex/skills/` | 也读 `AGENTS.md` |
-| Gemini CLI | `.agents/skills/` 或 `.gemini/skills/` | `~/.gemini/skills/` | 支持 Agent Skills；也读 `GEMINI.md` |
-| Cursor | `.agents/skills/` 或 `.cursor/skills/` | `~/.cursor/skills/` | 也兼容 `.claude/skills`、`.codex/skills` |
-| Windsurf | `.windsurf/skills/` | `~/.codeium/windsurf/skills/` | 也读 `AGENTS.md` |
-| Cline | `.cline/skills/` | `~/.cline/skills/` | 也兼容 `.claude/skills` |
-| Roo Code | `.roo/skills/` | `~/.roo/skills/` | 也读 `.agents/skills` |
-| Continue | `.continue/skills/` | `~/.continue/skills/` | Agent Skills 支持 |
-| GitHub Copilot | `.agents/skills/` 或 `.github/skills/` | `~/.copilot/skills/` | 也读 `.claude/skills` |
-| Kiro | `.kiro/skills/` | `~/.kiro/skills/` | 也读 `.agents/skills` |
-| Junie | `.junie/skills/` | `~/.junie/skills/` | 也读 `.agents/skills` |
-| Trae | `.trae/skills/` | `~/.trae/skills/` | Agent Skills 支持 |
-| Warp | `.agents/skills/` 或 `.warp/skills/` | `~/.agents/skills/` | 也读 `.claude/skills`、`.codex/skills` |
-| Goose | `.goose/skills/` | `~/.config/goose/skills/` | 也读 `.agents/skills` |
-| OpenHands | `.openhands/skills/` | `~/.openhands/skills/` | 也读 `.agents/skills` |
-| Kilo Code | `.agents/skills/` | `~/.kilo/skills/` | Agent Skills 支持 |
-| Augment | `.augment/skills/` | `~/.augment/skills/` | Agent Skills 支持 |
-| Qwen Code | `.qwen/skills/` | `~/.qwen/skills/` | 也读 `.agents/skills` |
-| Zed | `.agents/skills/` | `~/.agents/skills/` | Agent Skills 支持 |
-| Antigravity | `.agents/skills/` | `~/.gemini/config/skills/` | Gemini 生态 |
-| Factory / Droid | `.agents/skills/` | `~/.factory/skills/` | Agent Skills 支持 |
-| Devin | `.devin/skills/` | `~/.config/devin/skills/` | 也兼容 `.windsurf/skills` |
-| CodeBuddy | `.codebuddy/skills/` | `~/.codebuddy/skills/` | Agent Skills 支持 |
-| Qoder | `.qoder/skills/` | `~/.qoder/skills/` | Agent Skills 支持 |
-| Tabnine CLI | `.tabnine/agent/skills/` | `~/.tabnine/agent/skills/` | Agent Skills 支持 |
-| Rovo Dev | `.rovodev/skills/` | `~/.rovodev/skills/` | Agent Skills 支持 |
-| Aider | — | — | 无原生 skills；见下方 `CONVENTIONS.md` |
-| Amazon Q | `.amazonq/rules/` | — | 规则降级；见下方说明 |
+| Universal / Amp / Replit / Universal | `.agents/skills/` | `~/.config/agents/skills/` or `~/.agents/skills/` | The most portable cross-agent location |
+| OpenCode | `.opencode/skills/` or `.agents/skills/` | `~/.config/opencode/skills/` | Also reads `.claude/skills`, `.agents/skills` |
+| Claude Code | `.claude/skills/` | `~/.claude/skills/` | Primary driver of the Agent Skills standard |
+| Codex CLI | `.agents/skills/` or `.codex/skills/` | `~/.agents/skills/` or `~/.codex/skills/` | Also reads `AGENTS.md` |
+| Gemini CLI | `.agents/skills/` or `.gemini/skills/` | `~/.gemini/skills/` | Supports Agent Skills; also reads `GEMINI.md` |
+| Cursor | `.agents/skills/` or `.cursor/skills/` | `~/.cursor/skills/` | Also loads `.claude/skills`, `.codex/skills` |
+| Windsurf | `.windsurf/skills/` | `~/.codeium/windsurf/skills/` | Also reads `AGENTS.md` |
+| Cline | `.cline/skills/` | `~/.cline/skills/` | Also loads `.claude/skills` |
+| Roo Code | `.roo/skills/` | `~/.roo/skills/` | Also reads `.agents/skills` |
+| Continue | `.continue/skills/` | `~/.continue/skills/` | Agent Skills support |
+| GitHub Copilot | `.agents/skills/` or `.github/skills/` | `~/.copilot/skills/` | Also reads `.claude/skills` |
+| Kiro | `.kiro/skills/` | `~/.kiro/skills/` | Also reads `.agents/skills` |
+| Junie | `.junie/skills/` | `~/.junie/skills/` | Also reads `.agents/skills` |
+| Trae | `.trae/skills/` | `~/.trae/skills/` | Agent Skills support |
+| Warp | `.agents/skills/` or `.warp/skills/` | `~/.agents/skills/` | Also reads `.claude/skills`, `.codex/skills` |
+| Goose | `.goose/skills/` | `~/.config/goose/skills/` | Also reads `.agents/skills` |
+| OpenHands | `.openhands/skills/` | `~/.openhands/skills/` | Also reads `.agents/skills` |
+| Kilo Code | `.agents/skills/` | `~/.kilo/skills/` | Agent Skills support |
+| Augment | `.augment/skills/` | `~/.augment/skills/` | Agent Skills support |
+| Qwen Code | `.qwen/skills/` | `~/.qwen/skills/` | Also reads `.agents/skills` |
+| Zed | `.agents/skills/` | `~/.agents/skills/` | Agent Skills support |
+| Antigravity | `.agents/skills/` | `~/.gemini/config/skills/` | Gemini ecosystem |
+| Factory / Droid | `.agents/skills/` | `~/.factory/skills/` | Agent Skills support |
+| Devin | `.devin/skills/` | `~/.config/devin/skills/` | Also compatible with `.windsurf/skills` |
+| CodeBuddy | `.codebuddy/skills/` | `~/.codebuddy/skills/` | Agent Skills support |
+| Qoder | `.qoder/skills/` | `~/.qoder/skills/` | Agent Skills support |
+| Tabnine CLI | `.tabnine/agent/skills/` | `~/.tabnine/agent/skills/` | Agent Skills support |
+| Rovo Dev | `.rovodev/skills/` | `~/.rovodev/skills/` | Agent Skills support |
+| Aider | — | — | No native skills; see `CONVENTIONS.md` below |
+| Amazon Q | `.amazonq/rules/` | — | Rules fallback; see below |
 
-## 不支持 skills 的 harness
+## Harnesses without native skills
 
 ### Aider
 
-Aider 没有原生 Agent Skills 加载器，但可以把 `SKILL.md` 作为只读上下文：
+Aider has no native Agent Skills loader, but it can read `SKILL.md` as read-only context:
 
 ```bash
 aider --read SKILL.md
 ```
 
-或在项目的 `.aider.conf.yml` 中：
+Or add it to your project's `.aider.conf.yml`:
 
 ```yaml
 read:
   - path/to/browser-3d-game-skill/SKILL.md
 ```
 
-仓库根目录的 `CONVENTIONS.md` 也提供了同样的说明和精简规则。
+The repository's `CONVENTIONS.md` provides the same instructions and a compact rule set.
 
 ### Amazon Q
 
-把 `AGENTS.md` 复制为 `.amazonq/rules/browser-3d-game.md`，同时把完整技能放在 `.agents/skills/browser-3d-game/`，规则文件会指向完整技能。Amazon Q 的规则是 always-on 的，所以建议用 `AGENTS.md` 的精简版，不要直接放整份 `SKILL.md`。
+Copy `AGENTS.md` to `.amazonq/rules/browser-3d-game.md`, and keep the full skill at `.agents/skills/browser-3d-game/`; the rule points to the full skill. Amazon Q rules are always-on, so use the compact `AGENTS.md` version rather than the full `SKILL.md`.
 
-### 只读 `AGENTS.md` / `GEMINI.md` 的 harness
+### Harnesses that only read `AGENTS.md` / `GEMINI.md`
 
-- `AGENTS.md`：适用于 Codex、Cursor、Windsurf、Devin、OpenHands、Amp、Factory 等。复制到项目根目录，并保留 `.agents/skills/browser-3d-game/`。
-- `GEMINI.md`：适用于不支持 skills 的旧版 Gemini CLI。优先使用 `.agents/skills/` 或 `~/.gemini/skills/`；旧版再读 `GEMINI.md`。
+- `AGENTS.md`: for Codex, Cursor, Windsurf, Devin, OpenHands, Amp, Factory, and similar. Copy it to the project root and keep `.agents/skills/browser-3d-game/`.
+- `GEMINI.md`: for older Gemini CLI versions without skills. Prefer `.agents/skills/` or `~/.gemini/skills/`; older versions can read `GEMINI.md`.
 
-## 验证安装
+## Verify the install
 
 ```bash
-# 文件存在
+# The file exists
 ls .agents/skills/browser-3d-game/SKILL.md
 
-# 在 harness 中显式调用（如果支持 slash/mention）
+# Invoke explicitly if your harness supports slash/mention
 /browser-3d-game
-# 或
+# or
 $browser-3d-game
 ```
 
-然后问：
+Then ask:
 
-> 用 browser-3d-game 技能，帮我规划一个 20MB 以内的浏览器 3D 滑板游戏。
+> Use the browser-3d-game skill to plan a browser 3D skate game under 20MB.
 
-如果能返回“约束 → 范围 → 技术栈 → 手感原型 → 美术 → 关卡 → 性能 → 发布”的结构，说明加载成功。
+If the response follows "constraints → scope → stack → feel prototype → art → level → performance → launch," the skill loaded correctly.
 
-## 兼容性说明
+## Compatibility notes
 
-- `SKILL.md` 只使用 `name`、`description`、`license` 三个 frontmatter 字段，避免依赖某个 harness 的扩展字段。
-- 核心指令不包含 OpenCode/Claude/Codex 等专有命令；安装路径和调用方式放在本文档与 README 中。
-- 支持文件使用相对路径 `references/bfcm-skate-2026-case-study.md`，只要整个技能目录被复制，引用就不会断。
-- 某些 harness 对 `SKILL.md` 有行数/token 建议；本技能约 13KB，按需加载，不会在无关任务中占用上下文。
+- `SKILL.md` uses only `name`, `description`, and `license` in frontmatter; it does not depend on harness-specific fields.
+- The core instructions contain no OpenCode/Claude/Codex-specific commands; install paths and invocation live in this document and README.
+- Supporting files use the relative path `references/bfcm-skate-2026-case-study.md`; copying the whole skill folder keeps the reference intact.
+- Some harnesses recommend a line/token limit for `SKILL.md`; this skill is about 27KB of English text and is loaded on demand, not into unrelated tasks.
 
-## 来源
+## Sources
 
-- Agent Skills 标准：https://agentskills.io
-- Agent Skills 规范：https://agentskills.io/specification
-- skills CLI：https://github.com/vercel-labs/skills
-- 支持 agent 与路径矩阵：https://github.com/vercel-labs/skills/blob/main/docs/agents.md
-- OpenCode Skills：https://opencode.ai/docs/skills
-- Claude Code Skills：https://code.claude.com/docs/en/skills
-- Codex Skills：https://developers.openai.com/codex/skills
-- Gemini CLI Skills：https://geminicli.com/docs/cli/using-agent-skills/
-- Cursor Skills：https://cursor.com/docs/skills
-- Windsurf Skills：https://docs.windsurf.com/windsurf/cascade/skills
-- Cline Skills：https://docs.cline.bot/customization/skills
-- Roo Code Skills：https://docs.roocode.com/features/skills
-- GitHub Copilot Agent Skills：https://docs.github.com/en/copilot/concepts/agents/about-agent-skills
-- Kiro Skills：https://kiro.dev/docs/skills/
-- Junie Skills：https://junie.jetbrains.com/docs/agent-skills.html
-- Trae Skills：https://docs.trae.ai/ide/skills
-- Warp Skills：https://docs.warp.dev/agents/capabilities/skills/
-- Goose Skills：https://goose-docs.ai/docs/guides/context-engineering/using-skills/
-- OpenHands Skills：https://docs.openhands.dev/overview/skills
-- Kilo Code Skills：https://kilo.ai/docs/customize/skills
-- Augment Skills：https://docs.augmentcode.com/cli/skills
-- Qwen Code Skills：https://qwenlm.github.io/qwen-code-docs/en/users/features/skills
-- Zed Skills：https://zed.dev/docs/ai/skills
+- Agent Skills standard: https://agentskills.io
+- Agent Skills specification: https://agentskills.io/specification
+- skills CLI: https://github.com/vercel-labs/skills
+- Supported agents and paths: https://github.com/vercel-labs/skills/blob/main/docs/agents.md
+- OpenCode Skills: https://opencode.ai/docs/skills
+- Claude Code Skills: https://code.claude.com/docs/en/skills
+- Codex Skills: https://developers.openai.com/codex/skills
+- Gemini CLI Skills: https://geminicli.com/docs/cli/using-agent-skills/
+- Cursor Skills: https://cursor.com/docs/skills
+- Windsurf Skills: https://docs.windsurf.com/windsurf/cascade/skills
+- Cline Skills: https://docs.cline.bot/customization/skills
+- Roo Code Skills: https://docs.roocode.com/features/skills
+- GitHub Copilot Agent Skills: https://docs.github.com/en/copilot/concepts/agents/about-agent-skills
+- Kiro Skills: https://kiro.dev/docs/skills/
+- Junie Skills: https://junie.jetbrains.com/docs/agent-skills.html
+- Trae Skills: https://docs.trae.ai/ide/skills
+- Warp Skills: https://docs.warp.dev/agents/capabilities/skills/
+- Goose Skills: https://goose-docs.ai/docs/guides/context-engineering/using-skills/
+- OpenHands Skills: https://docs.openhands.dev/overview/skills
+- Kilo Code Skills: https://kilo.ai/docs/customize/skills
+- Augment Skills: https://docs.augmentcode.com/cli/skills
+- Qwen Code Skills: https://qwenlm.github.io/qwen-code-docs/en/users/features/skills
+- Zed Skills: https://zed.dev/docs/ai/skills
